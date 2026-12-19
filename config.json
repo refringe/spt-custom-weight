@@ -1,0 +1,13 @@
+{
+    "general": {
+        "enabled": true,
+        "debug": false
+    },
+    "allItems": {
+        "enabled": false,
+        "percent": 100
+    },
+    "categories": [],
+    "items": [],
+    "blacklist": []
+}

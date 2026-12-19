@@ -1,0 +1,238 @@
+@page "/custom-weight"
+@layout CustomWeight.Web.Layouts.MainLayout
+@inject ConfigService ConfigService
+@inject CustomWeightPlugin Plugin
+
+<MudContainer MaxWidth="MaxWidth.Medium">
+    <MudExpansionPanels MultiExpansion="true">
+
+        @* General *@
+        <MudExpansionPanel Text="General" Expanded="true">
+            <MudStack Spacing="1" Class="pa-2">
+                <MudSwitch @bind-Value="Config.General.Enabled"
+                           Label="Enabled"
+                           Color="Color.Primary" />
+                <MudText Typo="Typo.body2" Class="mb-3" Style="color: var(--mud-palette-text-secondary);">
+                    Enable or disable the mod entirely.
+                </MudText>
+
+                <MudSwitch @bind-Value="Config.General.Debug"
+                           Label="Debug Logging"
+                           Color="Color.Primary" />
+                <MudText Typo="Typo.body2" Style="color: var(--mud-palette-text-secondary);">
+                    Log each weight change to the server console.
+                </MudText>
+            </MudStack>
+        </MudExpansionPanel>
+
+        @* All Items *@
+        <MudExpansionPanel Text="All Items" Expanded="true">
+            <MudStack Spacing="1" Class="pa-2">
+                <MudSwitch @bind-Value="Config.AllItems.Enabled"
+                           Label="Adjust All Item Weights"
+                           Color="Color.Primary" />
+                <MudText Typo="Typo.body2" Style="color: var(--mud-palette-text-secondary);">
+                    Scale the weight of every item that has no category or individual weight below.
+                </MudText>
+
+                @if (Config.AllItems.Enabled)
+                {
+                    <MudDivider Class="my-2" />
+                    <MudNumericField @bind-Value="Config.AllItems.Percent"
+                                     Label="Weight (% of original)"
+                                     HelperText="100 leaves weights unchanged, 50 halves them, and 0 makes items weightless."
+                                     Variant="Variant.Outlined"
+                                     Immediate="true"
+                                     Min="0" Step="5" />
+                }
+            </MudStack>
+        </MudExpansionPanel>
+
+        @* Categories *@
+        <MudExpansionPanel Text="@($"Categories ({Config.Categories.Count})")">
+            <MudStack Spacing="2" Class="pa-2">
+                <MudText Typo="Typo.body2" Style="color: var(--mud-palette-text-secondary);">
+                    Scale the weight of every item that belongs to a parent category. The closest category to an item
+                    is used, and it replaces the all items percentage.
+                </MudText>
+
+                @foreach (var (category, index) in Config.Categories.Select((c, i) => (c, i)))
+                {
+                    <MudPaper Class="pa-3" Elevation="0" Outlined="true">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudAutocomplete T="string"
+                                             @bind-Value="category.Id"
+                                             SearchFunc="SearchCategories"
+                                             ToStringFunc="GetCategoryLabel"
+                                             Label="Category"
+                                             Variant="Variant.Outlined"
+                                             MaxItems="MaxSearchResults"
+                                             Strict="false" />
+                            <MudNumericField @bind-Value="category.Percent"
+                                             Label="Weight (% of original)"
+                                             Variant="Variant.Outlined"
+                                             Immediate="true"
+                                             Min="0" Step="5"
+                                             Style="max-width: 220px;" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                           Color="Color.Error"
+                                           Size="Size.Small"
+                                           OnClick="() => Config.Categories.RemoveAt(index)" />
+                        </MudStack>
+                    </MudPaper>
+                }
+
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="() => Config.Categories.Add(new CategoryWeight())"
+                           Size="Size.Small">
+                    Add Category
+                </MudButton>
+            </MudStack>
+        </MudExpansionPanel>
+
+        @* Items *@
+        <MudExpansionPanel Text="@($"Items ({Config.Items.Count})")">
+            <MudStack Spacing="2" Class="pa-2">
+                <MudText Typo="Typo.body2" Style="color: var(--mud-palette-text-secondary);">
+                    Set the exact weight of individual items in kilograms. This replaces any category or all items
+                    percentage.
+                </MudText>
+
+                @foreach (var (item, index) in Config.Items.Select((it, i) => (it, i)))
+                {
+                    <MudPaper Class="pa-3" Elevation="0" Outlined="true">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudAutocomplete T="string"
+                                             @bind-Value="item.Id"
+                                             SearchFunc="SearchItems"
+                                             ToStringFunc="GetItemLabel"
+                                             Label="Item"
+                                             Variant="Variant.Outlined"
+                                             MaxItems="MaxSearchResults"
+                                             Strict="false" />
+                            <MudNumericField @bind-Value="item.Weight"
+                                             Label="Weight (kg)"
+                                             Variant="Variant.Outlined"
+                                             Immediate="true"
+                                             Min="0" Step="0.1"
+                                             Style="max-width: 220px;" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                           Color="Color.Error"
+                                           Size="Size.Small"
+                                           OnClick="() => Config.Items.RemoveAt(index)" />
+                        </MudStack>
+                    </MudPaper>
+                }
+
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="() => Config.Items.Add(new ItemWeight())"
+                           Size="Size.Small">
+                    Add Item
+                </MudButton>
+            </MudStack>
+        </MudExpansionPanel>
+
+        @* Blacklist *@
+        <MudExpansionPanel Text="@($"Blacklist ({Config.Blacklist.Count})")">
+            <MudStack Spacing="2" Class="pa-2">
+                <MudText Typo="Typo.body2" Style="color: var(--mud-palette-text-secondary);">
+                    Blacklisted items always keep their original weight.
+                </MudText>
+
+                @foreach (var (itemId, index) in Config.Blacklist.Select((id, i) => (id, i)))
+                {
+                    <MudPaper Class="pa-3" Elevation="0" Outlined="true">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudAutocomplete T="string"
+                                             Value="itemId"
+                                             ValueChanged="value => Config.Blacklist[index] = value ?? string.Empty"
+                                             SearchFunc="SearchItems"
+                                             ToStringFunc="GetItemLabel"
+                                             Label="Item"
+                                             Variant="Variant.Outlined"
+                                             MaxItems="MaxSearchResults"
+                                             Strict="false" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                           Color="Color.Error"
+                                           Size="Size.Small"
+                                           OnClick="() => Config.Blacklist.RemoveAt(index)" />
+                        </MudStack>
+                    </MudPaper>
+                }
+
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="() => Config.Blacklist.Add(string.Empty)"
+                           Size="Size.Small">
+                    Add Item
+                </MudButton>
+            </MudStack>
+        </MudExpansionPanel>
+
+    </MudExpansionPanels>
+</MudContainer>
+
+@code {
+    private const int MaxSearchResults = 50;
+
+    private List<CatalogEntry> _items = [];
+    private List<CatalogEntry> _categories = [];
+    private Dictionary<string, string> _itemLabels = [];
+    private Dictionary<string, string> _categoryLabels = [];
+
+    private ModConfig Config => ConfigService.Config;
+
+    protected override void OnInitialized()
+    {
+        _items = Plugin.GetItemCatalog();
+        _categories = Plugin.GetCategoryCatalog();
+        _itemLabels = _items.ToDictionary(entry => entry.Id, entry => entry.Label);
+        _categoryLabels = _categories.ToDictionary(entry => entry.Id, entry => entry.Label);
+    }
+
+    private Task<IEnumerable<string>> SearchItems(string? text, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(Search(_items, text));
+    }
+
+    private Task<IEnumerable<string>> SearchCategories(string? text, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(Search(_categories, text));
+    }
+
+    private static IEnumerable<string> Search(List<CatalogEntry> entries, string? text)
+    {
+        var matches = string.IsNullOrWhiteSpace(text)
+            ? entries
+            : entries.Where(entry =>
+                entry.Label.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || entry.Id.Contains(text, StringComparison.OrdinalIgnoreCase));
+
+        return matches.Take(MaxSearchResults).Select(entry => entry.Id);
+    }
+
+    private string GetItemLabel(string? id)
+    {
+        return GetLabel(_itemLabels, id);
+    }
+
+    private string GetCategoryLabel(string? id)
+    {
+        return GetLabel(_categoryLabels, id);
+    }
+
+    private static string GetLabel(Dictionary<string, string> labels, string? id)
+    {
+        if (string.IsNullOrEmpty(id))
+        {
+            return string.Empty;
+        }
+
+        return labels.TryGetValue(id, out var label) ? $"{label} ({id})" : id;
+    }
+}

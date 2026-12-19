@@ -1,0 +1,71 @@
+@using SPTarkov.Server.Web.Layout
+@inherits LayoutComponentBase
+@layout BaseMudBlazorLayout
+@inject ConfigService ConfigService
+@inject CustomWeightPlugin Plugin
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageTitle>Custom Weight</PageTitle>
+
+<div class="spt-page pa-4">
+    <MudContainer MaxWidth="MaxWidth.Medium">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+            <MudText Typo="Typo.h5">Custom Weight</MudText>
+            <MudSpacer />
+            <MudButton Variant="Variant.Outlined" Color="Color.Warning"
+                       StartIcon="@Icons.Material.Filled.RestartAlt"
+                       OnClick="ResetAll">
+                Reset All
+            </MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Save"
+                       OnClick="SaveConfig">
+                Save
+            </MudButton>
+        </MudStack>
+    </MudContainer>
+    @Body
+</div>
+
+@code {
+    private async Task SaveConfig()
+    {
+        var errors = ConfigService.Config.Validate();
+        if (errors.Count > 0)
+        {
+            Snackbar.Add($"Not saved: {string.Join("; ", errors)}.", Severity.Error);
+            return;
+        }
+
+        try
+        {
+            await ConfigService.SaveAsync();
+            Plugin.ApplyConfig();
+            Snackbar.Add("Configuration saved and applied. Restart the game client to see the new weights.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to save: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ResetAll()
+    {
+        var result = await DialogService.ShowMessageBoxAsync(
+            "Reset All",
+            "Reset all settings to their default values? Changes are not saved until you click Save.",
+            yesText: "Reset", cancelText: "Cancel");
+
+        if (result == true)
+        {
+            var defaults = ModConfig.CreateDefault();
+            ConfigService.Config.General = defaults.General;
+            ConfigService.Config.AllItems = defaults.AllItems;
+            ConfigService.Config.Categories = defaults.Categories;
+            ConfigService.Config.Items = defaults.Items;
+            ConfigService.Config.Blacklist = defaults.Blacklist;
+            Snackbar.Add("All values reset to defaults. Click Save to apply.", Severity.Info);
+        }
+    }
+}
